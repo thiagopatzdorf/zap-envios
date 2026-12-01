@@ -1,0 +1,31 @@
+{
+  "_fonte": "apps/factory/config/conectores.json",
+  "conectores": [
+    {
+      "id": "resend",
+      "nome": "Resend (e-mail)",
+      "categoria": "comunicacao",
+      "estado": "pronto",
+      "origem": "apps/mybagcenter/apps/storefront/lib/email.ts",
+      "proposito": "E-mail transacional.",
+      "console": "https://resend.com/api-keys",
+      "enabledFlag": "EMAIL_ENABLED",
+      "secrets": [
+        {
+          "env": "RESEND_API_KEY",
+          "required": true
+        },
+        {
+          "env": "EMAIL_FROM",
+          "required": false
+        }
+      ],
+      "testar": {
+        "metodo": "GET",
+        "url": "https://api.resend.com/domains",
+        "cabecalho": "Authorization",
+        "valor": "Bearer {RESEND_API_KEY}"
+      }
+    }
+  ]
+}

@@ -1,0 +1,15 @@
+{
+  "nome": "zap-envios",
+  "tipo": "web",
+  "molde": "sistema-web",
+  "descricao": "Envio de WhatsApp em lote por planilha, com agendamento, ritmo humano e opt-out; login por e-mail com código.",
+  "titular": "kikibags",
+  "conectores": [
+    "resend"
+  ],
+  "host": "",
+  "escala_zero": false,
+  "volume_gi": 1,
+  "criado_em": "2026-11-07",
+  "porta": 8080
+}

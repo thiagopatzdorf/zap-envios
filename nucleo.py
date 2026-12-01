@@ -30,7 +30,7 @@ class FaltaVariavel(ValueError):
     """O template pede {coluna} que a linha não tem: nunca se envia a chave literal."""
 
 
-def _sem_acento(s: str) -> str:
+def sem_acento(s: str) -> str:
     return "".join(c for c in unicodedata.normalize("NFD", s) if unicodedata.category(c) != "Mn").lower().strip()
 
 
@@ -57,23 +57,63 @@ def normalizar_numero(bruto: str) -> tuple[str | None, str]:
 
 # ------------------------------------------------------------------ planilha
 
+# "Nome    (11) 91234-5678" colado sem separador: o número é o fim da linha (dígitos, espaço, (), -, +).
+_NOME_E_NUMERO = re.compile(r"^(.*?\S)[\s;,]+(\+?[\d(][\d\s().-]{7,}\d)\s*$")
+
+
+def _separador(primeira: str) -> str:
+    """Tab primeiro: colar do Excel/Google Planilhas vem com tabulação, e o nome pode ter vírgula."""
+    contagens = {"\t": primeira.count("\t"), ";": primeira.count(";"), ",": primeira.count(",")}
+    sep = max(contagens, key=lambda k: contagens[k])
+    return sep if contagens[sep] else ","
+
+
+def _coluna_de_numeros(rows: list[list[str]]) -> int | None:
+    """Sem cabeçalho: a coluna em que a maioria das linhas é um celular válido."""
+    largura = max((len(r) for r in rows), default=0)
+    melhor, acertos_melhor = None, 0
+    for i in range(largura):
+        acertos = sum(1 for r in rows if i < len(r) and normalizar_numero(r[i])[0])
+        if acertos > acertos_melhor:
+            melhor, acertos_melhor = i, acertos
+    return melhor if acertos_melhor * 2 >= len(rows) else None
+
+
 def ler_csv(texto: str) -> dict:
-    """{colunas, contatos:[{numero, vars, linha}], invalidos:[{linha, valor, motivo}], duplicados}."""
-    texto = texto.lstrip("﻿")
+    """{colunas, contatos:[{numero, vars, linha}], invalidos:[{linha, valor, motivo}], duplicados}.
+
+    Aceita o que as pessoas colam de verdade (Pombo Correio, 26/11: a 1ª lista real veio do Excel, com tabulação e
+    sem cabeçalho, e era recusada inteira): CSV com cabeçalho (vírgula, ponto e vírgula ou tab), lista sem
+    cabeçalho (a coluna de número é achada pelos valores e a 1ª coluna de texto vira {nome}) e "nome número"
+    separados só por espaço."""
+    texto = texto.lstrip("\ufeff")
     linhas = [ln for ln in texto.splitlines() if ln.strip()]
     if not linhas:
         raise PlanilhaInvalida("planilha vazia")
-    sep = ";" if linhas[0].count(";") > linhas[0].count(",") else ","
+    sep = _separador(linhas[0])
     rows = list(csv.reader(io.StringIO("\n".join(linhas)), delimiter=sep))
-    cab = [_sem_acento(c) for c in rows[0]]
+    cab = [sem_acento(c) for c in rows[0]]
     col = next((i for i, c in enumerate(cab) if c in COLUNAS_NUMERO), None)
-    if col is None:
-        raise PlanilhaInvalida("sem coluna de número (chame de numero, telefone, celular ou whatsapp)")
-    dados = rows[1:]
+    inicio = 2
+    if col is not None:
+        dados = rows[1:]
+    else:
+        if all(len(r) <= 1 for r in rows):  # sem separador: tenta "nome número" pelo fim da linha
+            partidos = [_NOME_E_NUMERO.match(ln.strip()) for ln in linhas]
+            if sum(1 for m in partidos if m) * 2 >= len(linhas):
+                rows = [[m.group(1).strip(), m.group(2)] if m else [ln.strip()] for m, ln in zip(partidos, linhas)]
+        col = _coluna_de_numeros(rows)
+        if col is None:
+            raise PlanilhaInvalida("sem coluna de número (chame de numero, telefone, celular ou whatsapp, "
+                                   "ou cole uma linha por contato com o número)")
+        largura = max(len(r) for r in rows)
+        textos = [i for i in range(largura) if i != col]
+        cab = ["" if i == col else ("nome" if i == textos[0] else f"coluna{i + 1}") for i in range(largura)]
+        dados, inicio = rows, 1
     if len(dados) > MAX_LINHAS:
         raise PlanilhaInvalida(f"{len(dados)} linhas; o teto é {MAX_LINHAS} por planilha")
     contatos, invalidos, vistos, dup = [], [], set(), 0
-    for n, r in enumerate(dados, start=2):
+    for n, r in enumerate(dados, start=inicio):
         valor = r[col] if col < len(r) else ""
         num, motivo = normalizar_numero(valor)
         if not num:
@@ -105,9 +145,9 @@ def renderizar(template: str, vars_: dict[str, str], semente: str) -> str:
         if "|" in dentro:
             ops = dentro.split("|")
             return ops[_sorteio(semente + dentro, len(ops))]
-        v = vars_.get(_sem_acento(dentro), "")
+        v = vars_.get(sem_acento(dentro), "")
         if not v:
-            raise FaltaVariavel(_sem_acento(dentro))
+            raise FaltaVariavel(sem_acento(dentro))
         return v
     return _CHAVE.sub(troca, template)
 
@@ -128,6 +168,11 @@ class Ritmo:
 
 
 RITMO_PADRAO = Ritmo()
+
+# Overkill (pedido do dono, 24/11): lista de lead quente que a pessoa quer mandar inteira, aceitando o risco de bloqueio do número.
+# Sem aquecimento, pausa curta e janela maior. Continua: SAIR no fim, quem pediu para sair fica fora, uma mensagem por número.
+RITMO_OVERKILL = Ritmo(janela=(8, 21), intervalo_s=(4, 10), teto_dia=1000, primeiro_dia=1000)
+RITMOS = {"normal": RITMO_PADRAO, "overkill": RITMO_OVERKILL}
 
 
 def limite_do_dia(r: Ritmo, idade_dias: int) -> int:
@@ -172,8 +217,9 @@ def planejar(contatos: list[dict], template: str, inicio: dt.datetime, *, idade_
 
 # ------------------------------------------------------------------ vários números por conta
 
-def pode_conectar(conectados: list[str], novo: str) -> tuple[bool, str]:
-    """(pode, motivo). O limite é por conta (10), o número tem de ser de WhatsApp válido e não repetido."""
+def pode_conectar(conectados: list[str], novo: str, *, total_global: int = 0, teto_global: int | None = None) -> tuple[bool, str]:
+    """(pode, motivo). O limite é por conta (10), o número tem de ser de WhatsApp válido e não repetido, e há um teto GLOBAL de
+    números conectados ao mesmo tempo: cada sessão é uma conexão aberta que ocupa memória, e é ela, não a conta, que enche o servidor."""
     num, motivo = normalizar_numero(novo)
     if not num:
         return False, motivo
@@ -181,6 +227,8 @@ def pode_conectar(conectados: list[str], novo: str) -> tuple[bool, str]:
         return False, "esse número já está conectado"
     if len(conectados) >= MAX_NUMEROS_POR_CONTA:
         return False, f"o limite é {MAX_NUMEROS_POR_CONTA} números por conta"
+    if teto_global is not None and total_global >= teto_global:
+        return False, "a capacidade de números conectados está esgotada no momento"
     return True, ""
 
 

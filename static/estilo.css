@@ -1,0 +1,38 @@
+:root{--fundo:#f6f7f4;--cartao:#ffffff;--texto:#1c2420;--suave:#5b6862;--linha:#d9dfda;--marca:#0f7a40;--marca-texto:#ffffff;--erro:#b3261e}
+@media (prefers-color-scheme:dark){:root{--fundo:#121614;--cartao:#1b211e;--texto:#e8ede9;--suave:#9aa7a0;--linha:#2d3732;--marca:#3ecf7b;--marca-texto:#08210f;--erro:#ff8a80}}
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1.5rem;padding:1rem 16px;
+ background:var(--fundo);color:var(--texto);font:16px/1.55 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+main{width:100%;max-width:26rem;background:var(--cartao);border:1px solid var(--linha);border-radius:14px;padding:1.75rem}
+h1{margin:0 0 .75rem;font-size:1.5rem;line-height:1.2}
+h2{margin:1.25rem 0 .5rem;font-size:1.05rem}
+p{margin:.5rem 0}
+.aviso{margin:1rem 0;padding:.6rem .8rem;border:1px solid var(--linha);border-radius:8px;font-size:.9375rem}
+.nota,footer{color:var(--suave);font-size:.875rem}
+label{display:block;margin:1rem 0 .35rem;font-weight:600}
+input{width:100%;padding:.7rem .8rem;border:1px solid var(--linha);border-radius:8px;background:var(--fundo);color:var(--texto);font:inherit}
+input:focus-visible,button:focus-visible,a:focus-visible{outline:3px solid var(--marca);outline-offset:2px}
+button,.botao{display:inline-block;margin-top:1rem;padding:.7rem 1.1rem;border:0;border-radius:8px;background:var(--marca);color:var(--marca-texto);
+ font:inherit;font-weight:600;text-decoration:none;cursor:pointer}
+a{color:var(--marca)}
+.erro{color:var(--erro);font-weight:600}
+footer{text-align:center}
+textarea,select{width:100%;padding:.7rem .8rem;border:1px solid var(--linha);border-radius:8px;background:var(--fundo);color:var(--texto);font:inherit}
+textarea:focus-visible,select:focus-visible{outline:3px solid var(--marca);outline-offset:2px}
+main.largo{max-width:52rem}
+table{width:100%;border-collapse:collapse;font-size:.9375rem;display:block;overflow-x:auto}
+th,td{padding:.4rem .6rem;border-bottom:1px solid var(--linha);text-align:left;vertical-align:top}
+code{background:var(--fundo);padding:0 .25rem;border-radius:4px}
+.secundario{background:transparent;color:var(--texto);border:1px solid var(--linha);margin-left:.5rem}
+form{display:inline}form[method=post]:has(textarea),form[action="/campanhas/previa"]{display:block}
+
+.chat{border:1px solid var(--linha);border-radius:14px;overflow:hidden;max-width:26rem;margin:.75rem 0;background:#e5ddd5}
+.chat-topo{background:#075e54;color:#fff;padding:.6rem .9rem;font-weight:600;font-size:.9375rem}
+.chat-corpo{padding:.75rem;display:flex;flex-direction:column;gap:.35rem;background:#ece5dd;color:#111}
+.para{align-self:center;background:#fff8;border-radius:8px;padding:.1rem .6rem;font-size:.75rem;color:#444;margin-top:.4rem}
+.bolha{align-self:flex-end;max-width:85%;background:#d9fdd3;border-radius:10px 0 10px 10px;padding:.4rem .6rem .2rem;box-shadow:0 1px 1px #0002}
+.bolha p{margin:0;white-space:pre-wrap;overflow-wrap:anywhere;font-size:.9375rem}
+.hora{display:block;text-align:right;font-size:.6875rem;color:#555}
+.ticks.ok{color:#2b9fe8}.ticks.erro{color:#b3261e}
+.qr{background:#fff;padding:.5rem;border-radius:8px}
+select{appearance:auto}

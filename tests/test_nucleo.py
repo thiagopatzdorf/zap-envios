@@ -186,3 +186,49 @@ def test_plano_com_varios_numeros_e_sempre_o_mesmo():
     rem = [{"id": "a", "idade_dias": 3}, {"id": "b"}]
     assert n.planejar_multi(contatos(40), "{Oi|Olá} {nome}", SEG_10H, rem) == \
         n.planejar_multi(contatos(40), "{Oi|Olá} {nome}", SEG_10H, rem)
+
+
+def test_teto_global_de_numeros_conectados_recusa_o_que_encheria_o_servidor():
+    assert n.pode_conectar([], "(11) 91234-5678", total_global=49, teto_global=50)[0] is True
+    ok, motivo = n.pode_conectar([], "(11) 91234-5678", total_global=50, teto_global=50)
+    assert not ok and "capacidade" in motivo
+    assert n.pode_conectar([], "(11) 91234-5678", total_global=10**9)[0] is True  # sem teto configurado, nada muda
+
+
+def test_limite_por_conta_continua_valendo_antes_do_teto_global():
+    cheio = [f"55119{i:08d}" for i in range(10)]
+    ok, motivo = n.pode_conectar(cheio, "(21) 98888-7777", total_global=0, teto_global=1000)
+    assert not ok and "10" in motivo
+
+
+# A 1ª lista real do Pombo Correio (26/11) veio colada do Excel: tabulação, sem cabeçalho, número com e sem parênteses
+# e uma linha repetida. Era recusada inteira com "sem coluna de número". Números de exemplo (DDD real, assinante fictício).
+LISTA_DO_EXCEL = (
+    "DÉBORA LUCIANE ZAMPIERI\t48 99600-0001\n"
+    "Thalita Marques Coelho Frezatto\t(41) 9800-0002\n"
+    "Fátima Hamad Faraj\t67 9100-0003\n"
+    "FLAVIA DUARTE DA SILVA SILVEIRA\t(21) 98200-0004\n"
+    "FLAVIA DUARTE DA SILVA SILVEIRA\t(21) 98200-0004\n"
+)
+
+
+def test_lista_colada_do_excel_sem_cabecalho_nao_e_recusada_e_o_nome_vira_variavel():
+    r = n.ler_csv(LISTA_DO_EXCEL)
+    assert [c["numero"] for c in r["contatos"]] == ["5548996000001", "5541998000002", "5567991000003", "5521982000004"]
+    assert r["contatos"][0]["vars"] == {"nome": "DÉBORA LUCIANE ZAMPIERI"} and r["contatos"][0]["linha"] == 1
+    assert r["colunas"] == ["nome"] and r["duplicados"] == 1 and r["invalidos"] == []
+
+
+def test_lista_de_nome_e_numero_separados_so_por_espaco_nao_e_recusada():
+    r = n.ler_csv(LISTA_DO_EXCEL.replace("\t", "     "))
+    assert len(r["contatos"]) == 4 and r["contatos"][1]["vars"] == {"nome": "Thalita Marques Coelho Frezatto"}
+
+
+def test_csv_com_cabecalho_separado_por_tab_acha_a_coluna_pelo_nome():
+    r = n.ler_csv("Nome\tWhatsApp\nAna, a do RH\t11 91234-5678\n")
+    assert r["contatos"][0] == {"numero": "5511912345678", "vars": {"nome": "Ana, a do RH"}, "linha": 2}
+
+
+def test_lista_sem_cabecalho_e_quase_sem_numero_valido_continua_recusada():
+    with pytest.raises(n.PlanilhaInvalida):
+        n.ler_csv("Ana\t123\nBia\t456\nCaio\t11912345678\n")
